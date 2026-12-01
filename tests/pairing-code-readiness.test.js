@@ -12,20 +12,22 @@ function createSocket(requestPairingCode = async () => 'ABCD1234') {
 
 function testPairingErrorDetailsAreSanitized() {
     const details = getPairingErrorLogDetails({
+        name: 'Boom',
+        code: 'ECONNRESET',
         message: 'must not be logged',
         output: { statusCode: 400 },
         data: { attrs: { code: '400', text: 'bad-request', jid: '254712345678', pairingCode: 'ABCD1234' } },
     });
-    assert.deepStrictEqual(details, { statusCode: 400, reason: 'bad-request' });
+    assert.deepStrictEqual(details, { errorType: 'Boom', errorCode: 'ECONNRESET', statusCode: 400, reason: 'bad-request' });
     assert.ok(!JSON.stringify(details).includes('254712345678'));
     assert.ok(!JSON.stringify(details).includes('ABCD1234'));
     assert.deepStrictEqual(
-        getPairingErrorLogDetails({ message: 'Connection Failure', output: { statusCode: 405 }, data: { code: '405' } }),
-        { statusCode: 405, reason: 'unknown' },
+        getPairingErrorLogDetails(Object.assign(new Error('Connection Failure'), { output: { statusCode: 405 }, data: { code: '405' } })),
+        { errorType: 'Error', errorCode: 'unknown', statusCode: 405, reason: 'unknown' },
     );
     assert.deepStrictEqual(
         getPairingErrorLogDetails({ data: { attrs: { text: 'phone 254712345678 pairing ABCD1234' } } }),
-        { statusCode: 'unknown', reason: 'unknown' },
+        { errorType: 'unknown', errorCode: 'unknown', statusCode: 'unknown', reason: 'unknown' },
     );
 }
 

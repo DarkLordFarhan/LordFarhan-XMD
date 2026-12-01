@@ -64,6 +64,13 @@ function requestPairingCodeWhenReady(sock, phoneNumber, { timeoutMs = DEFAULT_PA
 function getPairingErrorLogDetails(error) {
     const data = error?.data && typeof error.data === 'object' ? error.data : {};
     const attrs = data.attrs && typeof data.attrs === 'object' ? data.attrs : {};
+    const typeCandidate = typeof error?.name === 'string'
+        ? error.name
+        : error instanceof Error ? error.constructor?.name : '';
+    const errorType = /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(typeCandidate) ? typeCandidate : 'unknown';
+    const errorCode = [error?.code, error?.cause?.code]
+        .map(value => typeof value === 'string' ? value.trim().toUpperCase() : '')
+        .find(value => /^[A-Z][A-Z0-9_-]{0,39}$/.test(value)) || 'unknown';
     const statusCandidates = [error?.output?.statusCode, error?.statusCode, data.code, attrs.code];
     const statusCode = statusCandidates
         .map(value => typeof value === 'number' ? value : /^\d{3}$/.test(String(value ?? '')) ? Number(value) : NaN)
@@ -73,6 +80,8 @@ function getPairingErrorLogDetails(error) {
         .map(value => typeof value === 'string' ? value.trim().toLowerCase() : '')
         .find(value => /^[a-z][a-z_-]{0,47}$/.test(value));
     return {
+        errorType,
+        errorCode,
         statusCode: statusCode ?? 'unknown',
         reason: reason ?? 'unknown',
     };

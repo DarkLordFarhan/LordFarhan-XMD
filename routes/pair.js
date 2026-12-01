@@ -292,8 +292,8 @@ router.get('/', async (req, res) => {
             }
         }
     } catch (err) {
-        const { statusCode, reason } = getPairingErrorLogDetails(err);
-        console.error(`[PAIR] Pair-code request failed (status=${statusCode}, reason=${reason}).`);
+        const { errorType, errorCode, statusCode, reason } = getPairingErrorLogDetails(err);
+        console.error(`[PAIR] Pair-code request failed (type=${errorType}, code=${errorCode}, status=${statusCode}, reason=${reason}).`);
         if (!responseSent && !res.headersSent && !clientDisconnected) {
             const timedOut = /timed out|timeout/i.test(err?.message || '');
             res.status(timedOut ? 504 : 503).json({
