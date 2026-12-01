@@ -1,5 +1,5 @@
 (() => {
-    const MUSIC_VIDEO_ID = 'a2OiVGySjOY';
+    const MUSIC_TRACK_URL = '/audio/aura-farming-phonk.mp3';
     const THEME_STORAGE_KEY = 'lordfarhan-neon-theme';
     const THEMES = [
         { id: 'pink', label: 'Pink' },
@@ -16,23 +16,25 @@
     const controls = document.createElement('div');
     controls.className = 'site-controls';
     controls.innerHTML = `
-        <section class="site-controls__player" id="moonlightPlayer" aria-label="Moonlight music player" hidden>
+        <section class="site-controls__player" id="auraPlayer" aria-label="Aura farming phonk music player" hidden>
             <div class="site-controls__player-head">
-                <span>MOTI THE NRG — MOONLIGHT</span>
+                <span>AURA FARMING PHONK</span>
                 <span class="site-controls__player-links">
-                    <a href="https://www.youtube.com/watch?v=${MUSIC_VIDEO_ID}" target="_blank" rel="noopener noreferrer" aria-label="Open the official Moonlight video on YouTube">Official video</a>
-                    <button class="site-controls__close" id="closeMoonlight" type="button" aria-label="Close music player">&times;</button>
+                    <a href="${MUSIC_TRACK_URL}" download="aura-farming-phonk.mp3">Download</a>
+                    <button class="site-controls__close" id="closeAuraPlayer" type="button" aria-label="Close music player">&times;</button>
                 </span>
             </div>
-            <iframe class="site-controls__video" id="moonlightFrame" title="MOTI THE NRG - MOONLIGHT official music video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-            <p class="site-controls__player-hint">Autoplay is attempted on page load. If your browser blocks sound, press Play in the video.</p>
+            <audio class="site-controls__audio" id="auraAudio" controls loop preload="auto" autoplay aria-label="Play or pause aura farming phonk">
+                <source src="${MUSIC_TRACK_URL}" type="audio/mpeg">
+            </audio>
+            <p class="site-controls__player-hint" id="auraPlayerHint">Autoplay is attempted. If your browser blocks sound, press Play above.</p>
         </section>
         <div class="site-controls__actions">
             <button class="site-controls__button" id="neonThemeToggle" type="button" title="Cycle neon color palette">
                 <i class="fas fa-lightbulb" aria-hidden="true"></i><span id="neonThemeLabel">Neon: Pink</span>
             </button>
-            <button class="site-controls__button" id="moonlightToggle" type="button" aria-expanded="false" aria-controls="moonlightPlayer">
-                <i class="fas fa-music" aria-hidden="true"></i><span id="moonlightLabel">Play Moonlight</span>
+            <button class="site-controls__button" id="auraMusicToggle" type="button" aria-expanded="false" aria-controls="auraPlayer">
+                <i class="fas fa-music" aria-hidden="true"></i><span id="auraMusicLabel">Play Aura Phonk</span>
             </button>
         </div>
     `;
@@ -40,11 +42,12 @@
 
     const themeButton = controls.querySelector('#neonThemeToggle');
     const themeLabel = controls.querySelector('#neonThemeLabel');
-    const musicButton = controls.querySelector('#moonlightToggle');
-    const musicLabel = controls.querySelector('#moonlightLabel');
-    const player = controls.querySelector('#moonlightPlayer');
-    const frame = controls.querySelector('#moonlightFrame');
-    const closeMusicButton = controls.querySelector('#closeMoonlight');
+    const musicButton = controls.querySelector('#auraMusicToggle');
+    const musicLabel = controls.querySelector('#auraMusicLabel');
+    const player = controls.querySelector('#auraPlayer');
+    const audio = controls.querySelector('#auraAudio');
+    const playerHint = controls.querySelector('#auraPlayerHint');
+    const closeMusicButton = controls.querySelector('#closeAuraPlayer');
 
     function getThemeIndex(themeId) {
         const index = THEMES.findIndex((themeItem) => themeItem.id === themeId);
@@ -74,20 +77,33 @@
         }
     }
 
+    function syncMusicLabel() {
+        musicLabel.textContent = audio.paused ? 'Play Aura Phonk' : 'Pause Aura Phonk';
+        musicButton.setAttribute('aria-label', audio.paused ? 'Play aura farming phonk' : 'Pause aura farming phonk');
+    }
+
+    async function startMusic() {
+        player.hidden = false;
+        musicButton.setAttribute('aria-expanded', 'true');
+        try {
+            await audio.play();
+            playerHint.textContent = 'Now playing — use the controls above to pause or adjust volume.';
+        } catch {
+            playerHint.textContent = 'Autoplay was blocked by your browser. Press Play in the audio controls above.';
+        }
+        syncMusicLabel();
+    }
+
     function openMusicPlayer() {
         player.hidden = false;
         musicButton.setAttribute('aria-expanded', 'true');
-        musicLabel.textContent = 'Close music';
-        if (!frame.src || !frame.src.includes(MUSIC_VIDEO_ID)) {
-            frame.src = `https://www.youtube-nocookie.com/embed/${MUSIC_VIDEO_ID}?autoplay=1&controls=1&playsinline=1&rel=0`;
-        }
     }
 
     function closeMusicPlayer() {
+        audio.pause();
         player.hidden = true;
-        frame.removeAttribute('src');
         musicButton.setAttribute('aria-expanded', 'false');
-        musicLabel.textContent = 'Play Moonlight';
+        syncMusicLabel();
     }
 
     themeButton.addEventListener('click', () => {
@@ -96,14 +112,22 @@
     });
 
     musicButton.addEventListener('click', () => {
-        if (!player.hidden) {
-            closeMusicPlayer();
+        if (player.hidden) {
+            openMusicPlayer();
+            void startMusic();
             return;
         }
-        openMusicPlayer();
+        if (audio.paused) {
+            void startMusic();
+            return;
+        }
+        closeMusicPlayer();
     });
 
+    audio.addEventListener('play', syncMusicLabel);
+    audio.addEventListener('pause', syncMusicLabel);
     closeMusicButton.addEventListener('click', closeMusicPlayer);
     applyTheme();
     openMusicPlayer();
+    void startMusic();
 })();
