@@ -23,7 +23,7 @@
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
       body {
         font-family: 'Fira Code', 'Share Tech Mono', monospace;
-        background: var(--bg) url('/img/bg-hero.jpg') center/cover fixed no-repeat;
+        background: transparent;
         color: var(--pink); min-height: 100vh; overflow-x: hidden;
         scrollbar-width: thin; scrollbar-color: var(--pink-dim) #000;
       }
@@ -148,6 +148,9 @@
     <script src="/site-controls.js" defer></script>
   </head>
   <body>
+    <video class="site-wallpaper" autoplay muted loop playsinline preload="metadata" poster="/img/gojo-vs-sukuna-poster.jpg" aria-hidden="true" tabindex="-1">
+      <source src="/video/gojo-vs-sukuna-wallpaper.mp4" type="video/mp4">
+    </video>
     <div id="bg-overlay"></div>
     <div id="pairingNotice" class="pairing-notice" role="status" aria-live="polite">
       <button type="button" id="closePairingNotice" aria-label="Dismiss notification">&times;</button>
@@ -205,8 +208,7 @@
             <div class="type-selector">
               <div class="field-label">session_type</div>
               <div class="type-btns">
-                <button type="button" id="typeShort" class="type-btn active" onclick="selectType('short')"><i class="fas fa-database"></i> Short</button>
-                <button type="button" id="typeLong" class="type-btn" onclick="selectType('long')"><i class="fas fa-file-code"></i> Long</button>
+                <div class="type-btn active" role="status"><i class="fas fa-file-code"></i> Long Session</div>
               </div>
             </div>
             <button id="submitBtn" class="submit-btn">
@@ -255,12 +257,7 @@
       closeBtn.addEventListener('click',closeSidebar);
       overlay.addEventListener('click',closeSidebar);
 
-      let selectedType = 'short';
-      function selectType(type) {
-        selectedType = type;
-        document.getElementById('typeShort').className = 'type-btn' + (type==='short'?' active':'');
-        document.getElementById('typeLong').className = 'type-btn' + (type==='long'?' active':'');
-      }
+      const selectedType = 'long';
       const phoneInput = document.getElementById('phoneNumber');
       const submitBtn = document.getElementById('submitBtn');
       const btnContent = document.getElementById('btnContent');

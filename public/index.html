@@ -27,7 +27,7 @@
       html { scroll-behavior: smooth; }
       body {
         font-family: 'Fira Code', 'Share Tech Mono', monospace;
-        background: var(--bg) url('/img/bg-hero.jpg') center/cover fixed no-repeat;
+        background: transparent;
         color: var(--pink);
         min-height: 100vh;
         overflow-x: hidden;
@@ -344,6 +344,9 @@
     <script src="/site-controls.js" defer></script>
   </head>
   <body>
+    <video class="site-wallpaper" autoplay muted loop playsinline preload="metadata" poster="/img/gojo-vs-sukuna-poster.jpg" aria-hidden="true" tabindex="-1">
+      <source src="/video/gojo-vs-sukuna-wallpaper.mp4" type="video/mp4">
+    </video>
     <div id="bg-overlay"></div>
 
     <nav>
