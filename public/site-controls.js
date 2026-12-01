@@ -1,5 +1,6 @@
 (() => {
-    const MUSIC_TRACK_URL = '/audio/aura-farming-phonk.mp3';
+    const MUSIC_TRACK_URL = '/audio/top-tier-galore-8-dj-festa.m4a';
+    const MUSIC_TRACK_NAME = 'TOP TIER GALORE 8 — DJ FESTA';
     const THEME_STORAGE_KEY = 'lordfarhan-neon-theme';
     const THEMES = [
         { id: 'pink', label: 'Pink' },
@@ -16,16 +17,16 @@
     const controls = document.createElement('div');
     controls.className = 'site-controls';
     controls.innerHTML = `
-        <section class="site-controls__player" id="auraPlayer" aria-label="Aura farming phonk music player" hidden>
+        <section class="site-controls__player" id="auraPlayer" aria-label="${MUSIC_TRACK_NAME} music player" hidden>
             <div class="site-controls__player-head">
-                <span>AURA FARMING PHONK</span>
+                <span>${MUSIC_TRACK_NAME}</span>
                 <span class="site-controls__player-links">
-                    <a href="${MUSIC_TRACK_URL}" download="aura-farming-phonk.mp3">Download</a>
+                    <a href="${MUSIC_TRACK_URL}" download="top-tier-galore-8-dj-festa.m4a">Download</a>
                     <button class="site-controls__close" id="closeAuraPlayer" type="button" aria-label="Close music player">&times;</button>
                 </span>
             </div>
-            <audio class="site-controls__audio" id="auraAudio" controls loop preload="auto" autoplay aria-label="Play or pause aura farming phonk">
-                <source src="${MUSIC_TRACK_URL}" type="audio/mpeg">
+            <audio class="site-controls__audio" id="auraAudio" controls loop preload="metadata" autoplay aria-label="Play or pause ${MUSIC_TRACK_NAME}">
+                <source src="${MUSIC_TRACK_URL}" type="audio/mp4">
             </audio>
             <p class="site-controls__player-hint" id="auraPlayerHint">Autoplay is attempted. If your browser blocks sound, press Play above.</p>
         </section>
@@ -34,7 +35,7 @@
                 <i class="fas fa-lightbulb" aria-hidden="true"></i><span id="neonThemeLabel">Neon: Pink</span>
             </button>
             <button class="site-controls__button" id="auraMusicToggle" type="button" aria-expanded="false" aria-controls="auraPlayer">
-                <i class="fas fa-music" aria-hidden="true"></i><span id="auraMusicLabel">Play Aura Phonk</span>
+                <i class="fas fa-music" aria-hidden="true"></i><span id="auraMusicLabel">Play music</span>
             </button>
         </div>
     `;
@@ -78,8 +79,8 @@
     }
 
     function syncMusicLabel() {
-        musicLabel.textContent = audio.paused ? 'Play Aura Phonk' : 'Pause Aura Phonk';
-        musicButton.setAttribute('aria-label', audio.paused ? 'Play aura farming phonk' : 'Pause aura farming phonk');
+        musicLabel.textContent = audio.paused ? 'Play music' : 'Pause music';
+        musicButton.setAttribute('aria-label', audio.paused ? `Play ${MUSIC_TRACK_NAME}` : `Pause ${MUSIC_TRACK_NAME}`);
     }
 
     async function startMusic() {
@@ -87,7 +88,7 @@
         musicButton.setAttribute('aria-expanded', 'true');
         try {
             await audio.play();
-            playerHint.textContent = 'Now playing — use the controls above to pause or adjust volume.';
+            playerHint.textContent = `Now playing ${MUSIC_TRACK_NAME} — use the controls above to pause or adjust volume.`;
         } catch {
             playerHint.textContent = 'Autoplay was blocked by your browser. Press Play in the audio controls above.';
         }
