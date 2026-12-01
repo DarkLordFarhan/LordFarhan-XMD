@@ -12,7 +12,7 @@
   "author": "LordFarhan",
   "license": "MIT",
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "npm:baileys@6.7.21",
     "body-parser": "^2.2.2",
     "dotenv": "^17.3.1",
     "express": "*",

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const EXPECTED_BAILEYS_VERSION = '6.7.24';
+const EXPECTED_BAILEYS_VERSION = '6.7.21';
 const START_MARKER = '    const requestPairingCode = async (phoneNumber, customPairingCode) => {';
 const END_MARKER = '\n    async function generatePairingKey() {';
 const PATCH_MARKER = 'const result = await query({';
@@ -87,7 +87,7 @@ function buildPatchedPairingRequest() {
 function patchSocketSource(source) {
     const start = source.indexOf(START_MARKER);
     if (start < 0) {
-        throw new Error('Could not find the Baileys 6.7.24 pairing-code function; refusing an unsafe patch.');
+        throw new Error('Could not find the Baileys 6.7.21 pairing-code function; refusing an unsafe patch.');
     }
 
     const end = source.indexOf(END_MARKER, start);
@@ -127,7 +127,7 @@ function applyPatch() {
     const packageRoot = path.resolve(path.dirname(entryPath), '..');
     const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
     if (packageJson.version !== EXPECTED_BAILEYS_VERSION) {
-        throw new Error(`Expected @whiskeysockets/baileys 6.7.24, found ${packageJson.version}; review the patch before changing versions.`);
+        throw new Error(`Expected Baileys 6.7.21 from the supplied ZIP, found ${packageJson.version}; review the patch before changing versions.`);
     }
 
     const socketPath = path.join(packageRoot, 'lib', 'Socket', 'socket.js');
@@ -135,7 +135,7 @@ function applyPatch() {
     const result = patchSocketSource(original);
     if (result.changed) {
         fs.writeFileSync(socketPath, result.source);
-        console.log('Applied WhatsApp pairing acknowledgement patch to Baileys 6.7.24.');
+        console.log('Applied WhatsApp pairing acknowledgement patch to Baileys 6.7.21.');
     } else {
         console.log('Baileys pairing acknowledgement patch is already applied.');
     }
