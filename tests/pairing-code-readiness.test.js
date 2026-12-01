@@ -1,6 +1,6 @@
 const assert = require('assert');
 const { EventEmitter } = require('events');
-const { requestPairingCodeWhenReady } = require('../routes/pairingCode');
+const { requestPairingCodeWhenReady, getPairingErrorLogDetails } = require('../routes/pairingCode');
 
 function createSocket(requestPairingCode = async () => 'ABCD1234') {
     return {
@@ -8,6 +8,25 @@ function createSocket(requestPairingCode = async () => 'ABCD1234') {
         ev: new EventEmitter(),
         requestPairingCode,
     };
+}
+
+function testPairingErrorDetailsAreSanitized() {
+    const details = getPairingErrorLogDetails({
+        message: 'must not be logged',
+        output: { statusCode: 400 },
+        data: { attrs: { code: '400', text: 'bad-request', jid: '254712345678', pairingCode: 'ABCD1234' } },
+    });
+    assert.deepStrictEqual(details, { statusCode: 400, reason: 'bad-request' });
+    assert.ok(!JSON.stringify(details).includes('254712345678'));
+    assert.ok(!JSON.stringify(details).includes('ABCD1234'));
+    assert.deepStrictEqual(
+        getPairingErrorLogDetails({ message: 'Connection Failure', output: { statusCode: 405 }, data: { code: '405' } }),
+        { statusCode: 405, reason: 'unknown' },
+    );
+    assert.deepStrictEqual(
+        getPairingErrorLogDetails({ data: { attrs: { text: 'phone 254712345678 pairing ABCD1234' } } }),
+        { statusCode: 'unknown', reason: 'unknown' },
+    );
 }
 
 async function testWaitsForQrReadinessAndRequestsOnce() {
@@ -75,6 +94,7 @@ async function testRejectsAnAlreadyAbortedRequest() {
 }
 
 async function run() {
+    testPairingErrorDetailsAreSanitized();
     await testWaitsForQrReadinessAndRequestsOnce();
     await testRejectsIfSocketClosesBeforeQr();
     await testTimesOutWithoutQr();

@@ -61,4 +61,21 @@ function requestPairingCodeWhenReady(sock, phoneNumber, { timeoutMs = DEFAULT_PA
     });
 }
 
-module.exports = { requestPairingCodeWhenReady, DEFAULT_PAIRING_READY_TIMEOUT_MS };
+function getPairingErrorLogDetails(error) {
+    const data = error?.data && typeof error.data === 'object' ? error.data : {};
+    const attrs = data.attrs && typeof data.attrs === 'object' ? data.attrs : {};
+    const statusCandidates = [error?.output?.statusCode, error?.statusCode, data.code, attrs.code];
+    const statusCode = statusCandidates
+        .map(value => typeof value === 'number' ? value : /^\d{3}$/.test(String(value ?? '')) ? Number(value) : NaN)
+        .find(value => Number.isInteger(value) && value >= 100 && value <= 599);
+    const reasonCandidates = [data.reason, attrs.reason, data.text, attrs.text];
+    const reason = reasonCandidates
+        .map(value => typeof value === 'string' ? value.trim().toLowerCase() : '')
+        .find(value => /^[a-z][a-z_-]{0,47}$/.test(value));
+    return {
+        statusCode: statusCode ?? 'unknown',
+        reason: reason ?? 'unknown',
+    };
+}
+
+module.exports = { requestPairingCodeWhenReady, DEFAULT_PAIRING_READY_TIMEOUT_MS, getPairingErrorLogDetails };

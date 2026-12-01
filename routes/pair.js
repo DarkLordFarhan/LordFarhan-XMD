@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
 const { sendButtons } = require('gifted-btns');
-const { requestPairingCodeWhenReady } = require('./pairingCode');
+const { requestPairingCodeWhenReady, getPairingErrorLogDetails } = require('./pairingCode');
 const {
     default: giftedConnect,
     useMultiFileAuthState,
@@ -292,7 +292,8 @@ router.get('/', async (req, res) => {
             }
         }
     } catch (err) {
-        console.error('[PAIR] Pair-code request failed:', err?.message || err);
+        const { statusCode, reason } = getPairingErrorLogDetails(err);
+        console.error(`[PAIR] Pair-code request failed (status=${statusCode}, reason=${reason}).`);
         if (!responseSent && !res.headersSent && !clientDisconnected) {
             const timedOut = /timed out|timeout/i.test(err?.message || '');
             res.status(timedOut ? 504 : 503).json({
