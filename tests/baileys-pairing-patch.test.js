@@ -5,7 +5,7 @@ const { patchSocketSource } = require('../scripts/patch-baileys-pairing');
 
 const packageRoot = path.resolve(path.dirname(require.resolve('@whiskeysockets/baileys')), '..');
 const packageInfo = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-assert.strictEqual(packageInfo.version, '6.7.24', 'pairing patch is pinned to the reviewed Baileys release');
+assert.strictEqual(packageInfo.version, '6.7.24', 'pairing patch is pinned to the reviewed security-fixed Baileys release');
 
 const source = fs.readFileSync(path.join(packageRoot, 'lib', 'Socket', 'socket.js'), 'utf8');
 const start = source.indexOf('const requestPairingCode = async (phoneNumber, customPairingCode) => {');

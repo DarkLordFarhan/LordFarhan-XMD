@@ -127,7 +127,7 @@ function applyPatch() {
     const packageRoot = path.resolve(path.dirname(entryPath), '..');
     const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
     if (packageJson.version !== EXPECTED_BAILEYS_VERSION) {
-        throw new Error(`Expected @whiskeysockets/baileys ${EXPECTED_BAILEYS_VERSION}, found ${packageJson.version}; review the patch before changing versions.`);
+        throw new Error(`Expected @whiskeysockets/baileys 6.7.24, found ${packageJson.version}; review the patch before changing versions.`);
     }
 
     const socketPath = path.join(packageRoot, 'lib', 'Socket', 'socket.js');
