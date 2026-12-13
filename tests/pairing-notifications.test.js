@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { normalizeWhatsAppJid, sendPairingSuccessAlert } = require('../gift/notification');
+const { normalizeWhatsAppJid, sendPairingSuccessAlert, sendPairingSessionMessage } = require('../gift/notification');
 
 async function run() {
     assert.strictEqual(normalizeWhatsAppJid('+1 (555) 555-0123'), '15555550123@s.whatsapp.net');
@@ -15,6 +15,17 @@ async function run() {
     assert.strictEqual(await sendPairingSuccessAlert(socket, '+1 555 555 0123', '15555550123@s.whatsapp.net'), false);
     assert.strictEqual(await sendPairingSuccessAlert(socket, '', '15555550123@s.whatsapp.net'), false);
     assert.strictEqual(sent.length, 1);
+
+    await sendPairingSessionMessage(socket, '15555550123:7@s.whatsapp.net', 'LordBot~session-data');
+    assert.strictEqual(sent.length, 2);
+    assert.strictEqual(sent[1].to, '15555550123@s.whatsapp.net');
+    assert.deepStrictEqual(sent[1].content, { text: 'LordBot~session-data' });
+    await assert.rejects(
+        () => sendPairingSessionMessage(socket, 'not-a-jid', 'LordBot~session-data'),
+        /valid direct-message address/
+    );
+    assert.strictEqual(sent.length, 2, 'invalid linked JIDs must not be sent to');
+
     console.log('Pairing notification tests passed.');
 }
 

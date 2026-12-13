@@ -6,6 +6,14 @@ function normalizeWhatsAppJid(value) {
     return digits + '@s.whatsapp.net';
 }
 
+async function sendPairingSessionMessage(sock, linkedJid, text) {
+    const recipientJid = normalizeWhatsAppJid(linkedJid);
+    if (!recipientJid) throw new Error('The linked WhatsApp account has no valid direct-message address.');
+    if (!sock || typeof sock.sendMessage !== 'function') throw new TypeError('A connected WhatsApp socket is required.');
+    if (typeof text !== 'string' || !text.trim()) throw new TypeError('A non-empty session message is required.');
+    return sock.sendMessage(recipientJid, { text });
+}
+
 const PAIRING_SUCCESS_TEXT = '✅ Pairing completed successfully for DLORD FARHAN MD.';
 
 async function sendPairingSuccessAlert(sock, configuredNumber, linkedJid) {
@@ -17,4 +25,4 @@ async function sendPairingSuccessAlert(sock, configuredNumber, linkedJid) {
     return true;
 }
 
-module.exports = { normalizeWhatsAppJid, sendPairingSuccessAlert };
+module.exports = { normalizeWhatsAppJid, sendPairingSuccessAlert, sendPairingSessionMessage };

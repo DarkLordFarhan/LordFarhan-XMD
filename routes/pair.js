@@ -4,14 +4,13 @@ const {
 } = require('../gift');
 const { SESSION_PREFIX, BOT_REPO, PAIRING_NOTIFY_NUMBER } = require('../config');
 const { isConfigured, saveSession } = require('../gift/sessionStore');
-const { sendPairingSuccessAlert } = require('../gift/notification');
+const { sendPairingSuccessAlert, sendPairingSessionMessage } = require('../gift/notification');
 const { isExpectedPairingRestart, reconnectAfterPairingRestart } = require('./pairingLifecycle');
 const zlib = require('zlib');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
-const { sendButtons } = require('gifted-btns');
 const { requestPairingCodeWhenReady, getPairingErrorLogDetails } = require('./pairingCode');
 const {
     default: giftedConnect,
@@ -121,33 +120,21 @@ router.get('/', async (req, res) => {
             const fullSession = SESSION_PREFIX + compressedData.toString('base64');
 
             let msgText;
-            let msgButtons;
             if (isConfigured() && sessionType === 'short') {
                 const shortId = await saveSession(fullSession);
                 const shortSession = `${SESSION_PREFIX}${shortId}`;
                 msgText = `*SESSION ID ✅*\n\n${shortSession}`;
-                msgButtons = [
-                    { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: 'Copy Session', copy_code: shortSession }) },
-                    { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: 'Visit Bot Repo', url: BOT_REPO }) }
-                ];
             } else {
                 msgText = `*SESSION ID ✅*\n\n${fullSession}`;
-                msgButtons = [
-                    { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: 'Copy Session', copy_code: fullSession }) },
-                    { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: 'Visit Bot Repo', url: BOT_REPO }) }
-                ];
             }
+            const deliveryText = `${msgText}\n\nBot repo: ${BOT_REPO}`;
 
             let sessionSent = false;
             let sendAttempts = 0;
             const maxSendAttempts = 5;
             while (sendAttempts < maxSendAttempts && !sessionSent) {
                 try {
-                    await sendButtons(socket, socket.user.id, {
-                        title: '',
-                        text: msgText,
-                        buttons: msgButtons
-                    });
+                    await sendPairingSessionMessage(socket, socket.user?.id, deliveryText);
                     sessionSent = true;
                 } catch (sendError) {
                     console.error('[PAIR] Session notification attempt failed:', sendError?.message || sendError);
