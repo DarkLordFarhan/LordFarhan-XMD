@@ -6,8 +6,41 @@ function normalizeWhatsAppJid(value) {
     return digits + '@s.whatsapp.net';
 }
 
+function normalizeSessionRecipient(value) {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!trimmed.includes('@')) return normalizeWhatsAppJid(trimmed);
+
+    const atIndex = trimmed.indexOf('@');
+    const server = trimmed.slice(atIndex + 1).toLowerCase();
+    if (!['s.whatsapp.net', 'c.us', 'lid'].includes(server)) return null;
+
+    const user = trimmed.slice(0, atIndex).split(':')[0].split('_')[0];
+    const digits = user.replace(/\D/g, '');
+    if (server === 'lid') {
+        if (!/^\d{1,20}$/.test(digits)) return null;
+        return `${digits}@lid`;
+    }
+    if (!/^[1-9]\d{7,14}$/.test(digits)) return null;
+    return `${digits}@s.whatsapp.net`;
+}
+
+function getPairingSessionRecipients(sock, phoneNumber) {
+    const candidates = [
+        { jid: normalizeSessionRecipient(sock?.user?.lid), label: 'account LID' },
+        { jid: normalizeSessionRecipient(sock?.user?.id), label: 'account JID' },
+        { jid: normalizeWhatsAppJid(phoneNumber), label: 'entered number' }
+    ];
+    const seen = new Set();
+    return candidates.filter(({ jid }) => {
+        if (!jid || seen.has(jid)) return false;
+        seen.add(jid);
+        return true;
+    });
+}
+
 async function sendPairingSessionMessage(sock, linkedJid, text) {
-    const recipientJid = normalizeWhatsAppJid(linkedJid);
+    const recipientJid = normalizeSessionRecipient(linkedJid);
     if (!recipientJid) throw new Error('The linked WhatsApp account has no valid direct-message address.');
     if (!sock || typeof sock.sendMessage !== 'function') throw new TypeError('A connected WhatsApp socket is required.');
     if (typeof text !== 'string' || !text.trim()) throw new TypeError('A non-empty session message is required.');
@@ -25,4 +58,10 @@ async function sendPairingSuccessAlert(sock, configuredNumber, linkedJid) {
     return true;
 }
 
-module.exports = { normalizeWhatsAppJid, sendPairingSuccessAlert, sendPairingSessionMessage };
+module.exports = {
+    normalizeWhatsAppJid,
+    normalizeSessionRecipient,
+    getPairingSessionRecipients,
+    sendPairingSuccessAlert,
+    sendPairingSessionMessage
+};

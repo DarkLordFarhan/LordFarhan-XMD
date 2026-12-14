@@ -4,7 +4,11 @@ const {
 } = require('../gift');
 const { SESSION_PREFIX, BOT_REPO, PAIRING_NOTIFY_NUMBER } = require('../config');
 const { isConfigured, saveSession } = require('../gift/sessionStore');
-const { sendPairingSuccessAlert, sendPairingSessionMessage } = require('../gift/notification');
+const {
+    sendPairingSuccessAlert,
+    sendPairingSessionMessage,
+    getPairingSessionRecipients
+} = require('../gift/notification');
 const { isExpectedPairingRestart, reconnectAfterPairingRestart } = require('./pairingLifecycle');
 const zlib = require('zlib');
 const express = require('express');
@@ -131,25 +135,29 @@ router.get('/', async (req, res) => {
             const deliveryText = `${msgText}\n\nBot repo: ${BOT_REPO}`;
 
             let sessionSent = false;
-            let sendAttempts = 0;
-            const maxSendAttempts = 5;
-            while (sendAttempts < maxSendAttempts && !sessionSent) {
+            const recipients = getPairingSessionRecipients(socket, digits);
+            let lastSendError;
+            for (let index = 0; index < recipients.length && !sessionSent; index++) {
+                const recipient = recipients[index];
                 try {
-                    const sendResult = await sendPairingSessionMessage(socket, digits, deliveryText);
+                    const sendResult = await sendPairingSessionMessage(socket, recipient.jid, deliveryText);
                     if (sendResult?.key?.id) {
-                        console.info(`[PAIR] Session DM accepted for number ending ${digits.slice(-4)} (message ${sendResult.key.id}).`);
+                        console.info(`[PAIR] Session DM accepted via ${recipient.label} for number ending ${digits.slice(-4)} (message ${sendResult.key.id}).`);
                     } else {
-                        console.warn(`[PAIR] Session DM call resolved without a message key for number ending ${digits.slice(-4)}.`);
+                        console.warn(`[PAIR] Session DM call via ${recipient.label} resolved without a message key for number ending ${digits.slice(-4)}.`);
                     }
                     sessionSent = true;
                 } catch (sendError) {
-                    console.error(`[PAIR] Session DM attempt ${sendAttempts + 1}/${maxSendAttempts} failed for number ending ${digits.slice(-4)}:`, sendError?.message || sendError);
-                    sendAttempts++;
-                    if (sendAttempts < maxSendAttempts) await delay(3000);
+                    lastSendError = sendError;
+                    const statusCode = sendError?.output?.statusCode || sendError?.statusCode || 'unknown';
+                    console.error(`[PAIR] Session DM via ${recipient.label} failed for number ending ${digits.slice(-4)} (status ${statusCode}):`, sendError?.message || 'unknown send error');
                 }
             }
 
-            if (!sessionSent) throw new Error('WhatsApp linked, but the session notification could not be delivered.');
+            if (!sessionSent) {
+                const statusCode = lastSendError?.output?.statusCode || lastSendError?.statusCode || 'unknown';
+                throw new Error(`WhatsApp linked, but the session notification could not be delivered (last status ${statusCode}).`);
+            }
             await notifyOwnerAfterPairing(socket);
             await delay(1000);
         } catch (sessionError) {
