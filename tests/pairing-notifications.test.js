@@ -3,6 +3,7 @@ const { normalizeWhatsAppJid, sendPairingSuccessAlert, sendPairingSessionMessage
 
 async function run() {
     assert.strictEqual(normalizeWhatsAppJid('+1 (555) 555-0123'), '15555550123@s.whatsapp.net');
+    assert.strictEqual(normalizeWhatsAppJid('15555550123:7@s.whatsapp.net'), '15555550123@s.whatsapp.net');
     assert.strictEqual(normalizeWhatsAppJid('12345'), null);
 
     const sent = [];
@@ -16,7 +17,7 @@ async function run() {
     assert.strictEqual(await sendPairingSuccessAlert(socket, '', '15555550123@s.whatsapp.net'), false);
     assert.strictEqual(sent.length, 1);
 
-    await sendPairingSessionMessage(socket, '15555550123:7@s.whatsapp.net', 'LordBot~session-data');
+    await sendPairingSessionMessage(socket, '15555550123', 'LordBot~session-data');
     assert.strictEqual(sent.length, 2);
     assert.strictEqual(sent[1].to, '15555550123@s.whatsapp.net');
     assert.deepStrictEqual(sent[1].content, { text: 'LordBot~session-data' });

@@ -116,6 +116,7 @@ router.get('/', async (req, res) => {
 
         try {
             const sessionData = await waitForPersistedSession();
+            console.info(`[PAIR] Persisted credentials ready (${sessionData.length} bytes) for number ending ${digits.slice(-4)}.`);
             const compressedData = zlib.gzipSync(sessionData);
             const fullSession = SESSION_PREFIX + compressedData.toString('base64');
 
@@ -134,10 +135,15 @@ router.get('/', async (req, res) => {
             const maxSendAttempts = 5;
             while (sendAttempts < maxSendAttempts && !sessionSent) {
                 try {
-                    await sendPairingSessionMessage(socket, socket.user?.id, deliveryText);
+                    const sendResult = await sendPairingSessionMessage(socket, digits, deliveryText);
+                    if (sendResult?.key?.id) {
+                        console.info(`[PAIR] Session DM accepted for number ending ${digits.slice(-4)} (message ${sendResult.key.id}).`);
+                    } else {
+                        console.warn(`[PAIR] Session DM call resolved without a message key for number ending ${digits.slice(-4)}.`);
+                    }
                     sessionSent = true;
                 } catch (sendError) {
-                    console.error('[PAIR] Session notification attempt failed:', sendError?.message || sendError);
+                    console.error(`[PAIR] Session DM attempt ${sendAttempts + 1}/${maxSendAttempts} failed for number ending ${digits.slice(-4)}:`, sendError?.message || sendError);
                     sendAttempts++;
                     if (sendAttempts < maxSendAttempts) await delay(3000);
                 }
@@ -159,6 +165,7 @@ router.get('/', async (req, res) => {
     async function handleConnectionUpdate(socket, update, createPairingSocket) {
         const { connection, lastDisconnect } = update || {};
         if (connection === 'open') {
+            console.info(`[PAIR] Linked WhatsApp connection opened for number ending ${digits.slice(-4)}.`);
             await sendSessionToOwner(socket);
             return;
         }
