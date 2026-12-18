@@ -10,6 +10,7 @@ const {
     getPairingSessionRecipients
 } = require('../gift/notification');
 const { isExpectedPairingRestart, reconnectAfterPairingRestart } = require('./pairingLifecycle');
+const { createSessionDeliveryStore } = require('./sessionDeliveryStore');
 const zlib = require('zlib');
 const express = require('express');
 const fs = require('fs');
@@ -31,6 +32,8 @@ const sessionDir = path.join(__dirname, 'session');
 const OWNER_STATUS_COOLDOWN_MS = 60 * 1000;
 const SESSION_CREDS_WAIT_MS = 10000;
 const SESSION_CREDS_POLL_MS = 250;
+const SESSION_DELIVERY_TTL_MS = 15 * 60 * 1000;
+const sessionDeliveries = createSessionDeliveryStore({ ttlMs: SESSION_DELIVERY_TTL_MS });
 let lastOwnerStatusAt = 0;
 
 async function notifyOwnerAfterPairing(sock) {
@@ -45,6 +48,20 @@ async function notifyOwnerAfterPairing(sock) {
     }
 }
 
+router.get('/session/:token', (req, res) => {
+    res.set('Cache-Control', 'no-store, private');
+    res.set('Pragma', 'no-cache');
+    const token = req.params.token || '';
+    if (!/^[a-f0-9]{64}$/.test(token)) {
+        return res.status(404).json({ status: 'not_found' });
+    }
+    const delivery = sessionDeliveries.get(token);
+    if (!delivery) return res.status(410).json({ status: 'expired' });
+    if (delivery.status === 'pending') return res.status(202).json({ status: 'pending' });
+    if (delivery.status === 'failed') return res.status(410).json({ status: 'failed' });
+    return res.json({ status: 'ready', session: delivery.session });
+});
+
 router.get('/', async (req, res) => {
     const id = giftedId();
     const rawNumber = req.query.number;
@@ -53,12 +70,14 @@ router.get('/', async (req, res) => {
         return res.status(400).json({ code: 'Enter a valid phone number with country code (10–15 digits).' });
     }
 
+    const deliveryToken = sessionDeliveries.createPending();
     const sessionType = String(req.query.type || 'short').toLowerCase();
     let responseSent = false;
     let sessionCleanedUp = false;
     let clientDisconnected = false;
     let stopping = false;
     let openHandlerRunning = false;
+    let sessionAvailable = false;
     let restartRequiredCount = 0;
     let Gifted = null;
     let scheduleCredsSave = null;
@@ -123,6 +142,12 @@ router.get('/', async (req, res) => {
             console.info(`[PAIR] Persisted credentials ready (${sessionData.length} bytes) for number ending ${digits.slice(-4)}.`);
             const compressedData = zlib.gzipSync(sessionData);
             const fullSession = SESSION_PREFIX + compressedData.toString('base64');
+            sessionAvailable = sessionDeliveries.setReady(deliveryToken, fullSession);
+            if (!sessionAvailable) {
+                console.warn(`[PAIR] Browser session fallback expired before delivery for number ending ${digits.slice(-4)}.`);
+            } else {
+                console.info(`[PAIR] Browser session fallback is ready for number ending ${digits.slice(-4)}.`);
+            }
 
             let msgText;
             if (isConfigured() && sessionType === 'short') {
@@ -161,6 +186,7 @@ router.get('/', async (req, res) => {
             await notifyOwnerAfterPairing(socket);
             await delay(1000);
         } catch (sessionError) {
+            if (!sessionAvailable) sessionDeliveries.setFailed(deliveryToken);
             console.error('[PAIR] Session processing failed:', sessionError?.message || sessionError);
         } finally {
             openHandlerRunning = false;
@@ -204,6 +230,7 @@ router.get('/', async (req, res) => {
 
         if (responseSent) {
             console.warn(`[PAIR] Socket closed before session delivery (status ${statusCode || 'unknown'}); request a fresh code.`);
+            if (!sessionAvailable) sessionDeliveries.setFailed(deliveryToken);
             stopping = true;
             await cleanUpSession();
         }
@@ -223,6 +250,7 @@ router.get('/', async (req, res) => {
     res.on('close', () => {
         if (res.writableEnded || responseSent) return;
         clientDisconnected = true;
+        sessionDeliveries.remove(deliveryToken);
         requestAbortController.abort(new Error('Pair-code request was cancelled by the browser.'));
         void closeSocket(Gifted);
     });
@@ -289,11 +317,16 @@ router.get('/', async (req, res) => {
             const code = await requestPairingCodeWhenReady(socket, digits, { signal: requestAbortController.signal });
             await flushCredsWrites();
             if (!responseSent && !res.headersSent && !clientDisconnected) {
-                res.json({ code, fallback: sessionType === 'short' && !isConfigured() });
+                res.json({
+                    code,
+                    fallback: sessionType === 'short' && !isConfigured(),
+                    deliveryToken
+                });
                 responseSent = true;
             }
         }
     } catch (err) {
+        sessionDeliveries.setFailed(deliveryToken);
         const { errorType, errorCode, statusCode, reason } = getPairingErrorLogDetails(err);
         console.error(`[PAIR] Pair-code request failed (type=${errorType}, code=${errorCode}, status=${statusCode}, reason=${reason}).`);
         if (!responseSent && !res.headersSent && !clientDisconnected) {

@@ -56,6 +56,7 @@ app.get("/health", (req, res) => {
         success: true,
         service: "Gifted Session",
         storage: isConfigured() ? "database" : "inline-zlib",
+        pairingSessionFallback: true,
         timestamp: new Date().toISOString(),
     });
 });

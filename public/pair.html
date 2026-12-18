@@ -127,6 +127,9 @@
       .copy-btn { background:rgba(var(--accent-rgb), 0.12); border:1px solid rgba(var(--accent-rgb), 0.35); color:var(--pink); padding:8px 18px; font-family:'Fira Code',monospace; font-size:0.72rem; letter-spacing:1px; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.2s; }
       .copy-btn:hover { background:rgba(var(--accent-rgb), 0.22); border-color:var(--pink); }
       .copy-btn.copied { background:rgba(var(--accent-rgb), 0.18); border-color:var(--pink); color:var(--pink); }
+      .session-delivery { border:1px solid rgba(var(--accent-rgb), 0.3); background:rgba(var(--accent-rgb), 0.04); padding:14px; margin:16px 0; color:var(--text-dim); font-size:0.7rem; line-height:1.6; }
+      .session-delivery-status { margin-bottom:10px; }
+      .session-delivery textarea { display:block; width:100%; resize:vertical; min-height:100px; background:rgba(0,0,0,0.45); border:1px solid rgba(var(--accent-rgb), 0.3); color:var(--text); padding:10px; font:0.68rem/1.5 'Fira Code',monospace; overflow-wrap:anywhere; }
       .new-btn { background:transparent; border:1px solid rgba(var(--accent-rgb), 0.18); color:var(--text-dim); padding:8px 18px; font-family:'Fira Code',monospace; font-size:0.72rem; letter-spacing:1px; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.2s; }
       .new-btn:hover { border-color:rgba(var(--accent-rgb), 0.35); color:var(--pink); }
       .mini-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:28px; max-width:440px; width:100%; }
@@ -233,6 +236,16 @@
               <button id="copyBtn" class="copy-btn"><i class="fas fa-copy"></i><span id="copyText">Copy Code</span></button>
               <button id="newCodeBtn" class="new-btn"><i class="fas fa-redo"></i> New Code</button>
             </div>
+            <section id="sessionDelivery" class="session-delivery" style="display:none" aria-live="polite">
+              <p id="sessionDeliveryStatus" class="session-delivery-status">Waiting for WhatsApp to finish linking. The session will appear here if DM delivery fails.</p>
+              <div id="sessionReady" style="display:none">
+                <label for="generatedSession" class="field-label">generated_session — save it privately</label>
+                <textarea id="generatedSession" rows="5" readonly autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+                <div class="result-actions" style="margin:12px 0 0">
+                  <button id="copySessionBtn" class="copy-btn" type="button"><i class="fas fa-copy"></i><span>Copy Session</span></button>
+                </div>
+              </div>
+            </section>
             <div class="divider-line"></div>
             <p class="alt-link"><a href="/"><i class="fas fa-arrow-left"></i> Back to Home</a></p>
           </div>
@@ -272,6 +285,14 @@
       const copyText = document.getElementById('copyText');
       const newCodeBtn = document.getElementById('newCodeBtn');
       const pairingNotice = document.getElementById('pairingNotice');
+      const sessionDelivery = document.getElementById('sessionDelivery');
+      const sessionDeliveryStatus = document.getElementById('sessionDeliveryStatus');
+      const sessionReady = document.getElementById('sessionReady');
+      const generatedSession = document.getElementById('generatedSession');
+      const copySessionBtn = document.getElementById('copySessionBtn');
+      let deliveryToken = null;
+      let sessionPollTimer = null;
+      let sessionPollCount = 0;
       document.getElementById('closePairingNotice').addEventListener('click', () => pairingNotice.classList.remove('show'));
       phoneInput.addEventListener('input', () => { phoneInput.value = phoneInput.value.replace(/\D/g,''); phoneError.classList.remove('show'); generalError.classList.remove('show'); });
       phoneInput.addEventListener('keydown', e => { if(e.key==='Enter') submitBtn.click(); });
@@ -281,8 +302,46 @@
         setTimeout(()=>phoneInput.classList.remove('shake'),450);
       }
       let requestingCode = false;
+      function stopSessionPolling() {
+        if (sessionPollTimer) clearInterval(sessionPollTimer);
+        sessionPollTimer = null;
+      }
+      async function pollForSession() {
+        if (!deliveryToken || !sessionPollTimer) return;
+        sessionPollCount++;
+        if (sessionPollCount > 360) {
+          stopSessionPolling();
+          sessionDeliveryStatus.textContent = 'Session retrieval timed out. If WhatsApp is linked, request a fresh code and try again.';
+          return;
+        }
+        try {
+          const res = await fetch('/code/session/' + encodeURIComponent(deliveryToken), { cache: 'no-store' });
+          const data = await res.json().catch(() => ({}));
+          if (data.status === 'ready' && typeof data.session === 'string' && data.session) {
+            stopSessionPolling();
+            generatedSession.value = data.session;
+            sessionReady.style.display = 'block';
+            sessionDeliveryStatus.textContent = 'Session ready. Copy it and store it privately. The WhatsApp DM is still attempted as well.';
+          } else if (data.status === 'failed' || data.status === 'expired' || res.status === 410) {
+            stopSessionPolling();
+            sessionDeliveryStatus.textContent = 'Session retrieval expired before completion. Request a fresh code and pair again.';
+          } else if (data.status === 'pending') {
+            sessionDeliveryStatus.textContent = 'Waiting for WhatsApp to finish linking. Keep this page open; your session will appear here when ready.';
+          } else if (!res.ok && res.status !== 202) {
+            sessionDeliveryStatus.textContent = 'Checking session delivery…';
+          }
+        } catch {
+          sessionDeliveryStatus.textContent = 'Reconnecting to session delivery…';
+        }
+      }
       async function requestPairCode() {
         if (requestingCode) return;
+        stopSessionPolling();
+        deliveryToken = null;
+        sessionPollCount = 0;
+        sessionReady.style.display = 'none';
+        generatedSession.value = '';
+        sessionDelivery.style.display = 'none';
         const num = phoneInput.value.trim();
         if(!num||num.length<10||num.length>15){showPhoneError('Enter a valid number (10–15 digits, no + sign)');return;}
         requestingCode = true;
@@ -302,6 +361,16 @@
           pairCode.textContent = code;
           if(data.fallback) document.getElementById('fallbackBanner').style.display='block';
           formSection.style.display='none'; resultSection.style.display='block';
+          if (typeof data.deliveryToken === 'string' && /^[a-f0-9]{64}$/.test(data.deliveryToken)) {
+            deliveryToken = data.deliveryToken;
+            sessionDelivery.style.display='block';
+            sessionDeliveryStatus.textContent = 'Waiting for WhatsApp to finish linking. Keep this page open; your session will appear here when ready.';
+            sessionPollTimer = setInterval(() => { void pollForSession(); }, 2500);
+            void pollForSession();
+          } else {
+            sessionDelivery.style.display='block';
+            sessionDeliveryStatus.textContent = 'Browser session retrieval is unavailable on this deployment. The session will be sent by WhatsApp DM if delivery succeeds.';
+          }
           pairingNotice.classList.add('show');
         } catch(err) {
           generalError.textContent = err.name === 'AbortError'
@@ -321,6 +390,18 @@
           copyText.textContent='Copied!'; copyBtn.classList.add('copied');
           setTimeout(()=>{copyText.textContent='Copy Code';copyBtn.classList.remove('copied');},2500);
         });
+      });
+      copySessionBtn.addEventListener('click', async () => {
+        if (!generatedSession.value) return;
+        try {
+          await navigator.clipboard.writeText(generatedSession.value);
+          copySessionBtn.querySelector('span').textContent = 'Copied!';
+          setTimeout(() => { copySessionBtn.querySelector('span').textContent = 'Copy Session'; }, 2500);
+        } catch {
+          generatedSession.focus();
+          generatedSession.select();
+          document.execCommand('copy');
+        }
       });
       newCodeBtn.addEventListener('click', async () => {
         resultSection.style.display='none'; formSection.style.display='block';

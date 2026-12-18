@@ -6,7 +6,7 @@
     "start": "pm2 start index.js --deep-monitoring --attach --name lordfarhanbot",
     "stop": "pm2 stop lordfarhanbot",
     "restart": "pm2 restart lordfarhanbot",
-    "test": "node tests/pairing-notifications.test.js && node tests/pairing-code-readiness.test.js && node tests/pairing-lifecycle.test.js && node tests/baileys-pairing-version.test.js"
+    "test": "node tests/session-delivery-store.test.js && node tests/session-delivery-route.test.js && node tests/pairing-notifications.test.js && node tests/pairing-code-readiness.test.js && node tests/pairing-lifecycle.test.js && node tests/baileys-pairing-version.test.js"
   },
   "author": "LordFarhan",
   "license": "MIT",
