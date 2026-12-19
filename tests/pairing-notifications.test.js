@@ -15,11 +15,25 @@ async function run() {
     assert.strictEqual(normalizeSessionRecipient('123456789012345678@lid'), '123456789012345678@lid');
     assert.strictEqual(normalizeSessionRecipient('not-a-jid'), null);
 
-    const recipients = getPairingSessionRecipients({
-        user: { id: '15555550123:7@s.whatsapp.net', lid: '123456789012345678@lid' }
+    let lookedUpNumber;
+    const recipients = await getPairingSessionRecipients({
+        user: { id: '15555550123:7@s.whatsapp.net', lid: '123456789012345678@lid' },
+        onWhatsApp: async number => {
+            lookedUpNumber = number;
+            return [{ exists: true, jid: '15555550123@s.whatsapp.net' }];
+        }
     }, '15555550123');
+    assert.strictEqual(lookedUpNumber, '15555550123');
     assert.deepStrictEqual(recipients, [
-        { jid: '123456789012345678@lid', label: 'account LID' },
+        { jid: '15555550123@s.whatsapp.net', label: 'WhatsApp-resolved account' },
+        { jid: '123456789012345678@lid', label: 'account LID fallback' }
+    ]);
+
+    const fallbackRecipients = await getPairingSessionRecipients({
+        user: { id: '15555550123:7@s.whatsapp.net' },
+        onWhatsApp: async () => { throw new Error('lookup unavailable'); }
+    }, '15555550123');
+    assert.deepStrictEqual(fallbackRecipients, [
         { jid: '15555550123@s.whatsapp.net', label: 'account JID' }
     ]);
 

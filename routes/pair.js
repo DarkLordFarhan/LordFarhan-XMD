@@ -160,7 +160,10 @@ router.get('/', async (req, res) => {
             const deliveryText = `${msgText}\n\nBot repo: ${BOT_REPO}`;
 
             let sessionSent = false;
-            const recipients = getPairingSessionRecipients(socket, digits);
+            const recipients = await getPairingSessionRecipients(socket, digits);
+            if (recipients[0]?.label !== 'WhatsApp-resolved account') {
+                console.warn(`[PAIR] WhatsApp contact lookup did not resolve a canonical address for number ending ${digits.slice(-4)}; using authenticated account JIDs.`);
+            }
             let lastSendError;
             for (let index = 0; index < recipients.length && !sessionSent; index++) {
                 const recipient = recipients[index];

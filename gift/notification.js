@@ -25,12 +25,30 @@ function normalizeSessionRecipient(value) {
     return `${digits}@s.whatsapp.net`;
 }
 
-function getPairingSessionRecipients(sock, phoneNumber) {
-    const candidates = [
-        { jid: normalizeSessionRecipient(sock?.user?.lid), label: 'account LID' },
+async function getPairingSessionRecipients(sock, phoneNumber) {
+    const candidates = [];
+    if (sock && typeof sock.onWhatsApp === 'function') {
+        let timer;
+        try {
+            const lookup = await Promise.race([
+                sock.onWhatsApp(phoneNumber),
+                new Promise(resolve => { timer = setTimeout(() => resolve(null), 3000); })
+            ]);
+            const match = Array.isArray(lookup) && lookup.find(entry => entry?.exists && entry?.jid);
+            const jid = normalizeSessionRecipient(match?.jid);
+            if (jid) candidates.push({ jid, label: 'WhatsApp-resolved account' });
+        } catch {
+            // An optional contact lookup must never prevent the direct-JID fallback.
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    candidates.push(
         { jid: normalizeSessionRecipient(sock?.user?.id), label: 'account JID' },
-        { jid: normalizeWhatsAppJid(phoneNumber), label: 'entered number' }
-    ];
+        { jid: normalizeWhatsAppJid(phoneNumber), label: 'entered number' },
+        { jid: normalizeSessionRecipient(sock?.user?.lid), label: 'account LID fallback' }
+    );
     const seen = new Set();
     return candidates.filter(({ jid }) => {
         if (!jid || seen.has(jid)) return false;
